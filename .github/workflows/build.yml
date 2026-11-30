@@ -1,0 +1,31 @@
+name: Build iPad IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build unsigned device app
+        run: |
+          xcodebuild -project MonochromeClock.xcodeproj -scheme MonochromeClock -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package IPA
+        run: |
+          mkdir -p dist/Payload
+          cp -R build/Build/Products/Release-iphoneos/MonochromeClock.app dist/Payload/
+          cd dist
+          /usr/bin/zip -qry MonochromeClock.ipa Payload
+          test -s MonochromeClock.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MonochromeClock-IPA
+          path: dist/MonochromeClock.ipa
+          if-no-files-found: error
